@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>thincloud-console</title>
+<style>
+  :root {
+    --bg: #16181d; --panel: #1e2128; --panel-2: #262a33; --line: #333845;
+    --text: #e6e9ef; --muted: #9aa1af; --accent: #4c8bf5; --ok: #37b26b;
+    --err: #e5534b; --warn: #e8a13a; --row-alt: #1b1e25;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 13px/1.5 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    display: flex; flex-direction: column;
+  }
+  header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  header .brand { font-weight: 600; letter-spacing: .3px; }
+  header .spacer { flex: 1; }
+  .badge { padding: 2px 10px; border-radius: 10px; font-size: 12px; background: var(--panel-2); color: var(--muted); }
+  .badge.on { background: rgba(55,178,107,.15); color: var(--ok); }
+  button, select, input, textarea {
+    font: inherit; color: var(--text); background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px;
+  }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:hover { filter: brightness(1.1); }
+  select, input { min-width: 0; }
+  main { flex: 1; display: flex; min-height: 0; }
+  aside {
+    width: 300px; background: var(--panel); border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .section { padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .section h3 { margin: 0 0 8px; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .profile-row { display: flex; gap: 6px; margin-bottom: 6px; }
+  .profile-row select { flex: 1; }
+  form.prof-form { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  form.prof-form input { width: 100%; }
+  form.prof-form .full { grid-column: 1 / -1; }
+  .tree { flex: 1; overflow: auto; padding: 6px 0; }
+  .tree ul { list-style: none; margin: 0; padding-left: 16px; }
+  .tree > ul { padding-left: 6px; }
+  .tree li { margin: 2px 0; }
+  .tree .node { cursor: pointer; padding: 3px 6px; border-radius: 5px; }
+  .tree .node:hover { background: var(--panel-2); }
+  .tree .meta { color: var(--muted); font-size: 11px; }
+  .tree .col { color: var(--muted); }
+  .work { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .toolbar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .toolbar .grow { flex: 1; }
+  textarea#sql {
+    width: 100%; min-height: 130px; resize: vertical; background: #121418;
+    border: none; border-bottom: 1px solid var(--line); padding: 10px 12px;
+    font: 13px/1.6 ui-monospace, "JetBrains Mono", Consolas, monospace;
+    outline: none;
+  }
+  .results { flex: 1; overflow: auto; margin: 0; }
+  table.grid { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+  table.grid th, table.grid td { border-bottom: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  table.grid th { position: sticky; top: 0; background: var(--panel-2); color: var(--muted); }
+  table.grid tr:nth-child(even) td { background: var(--row-alt); }
+  table.grid td.null { color: var(--muted); font-style: italic; }
+  footer.status {
+    display: flex; gap: 14px; padding: 6px 12px; border-top: 1px solid var(--line);
+    color: var(--muted); font-size: 12px; background: var(--panel);
+  }
+  .empty { padding: 30px; text-align: center; color: var(--muted); }
+  .err-box { margin: 10px 12px; padding: 8px 10px; border: 1px solid var(--err); color: var(--err); border-radius: 6px; }
+  details.prof-details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">thincloud-console</span>
+  <span id="status" class="badge">未连接</span>
+  <span class="spacer"></span>
+  <button id="btn-disconnect" hidden>断开连接</button>
+</header>
+
+<main>
+  <aside>
+    <div class="section">
+      <h3>连接配置</h3>
+      <div class="profile-row">
+        <select id="profile-select"></select>
+        <button id="btn-connect" class="primary">连接</button>
+      </div>
+      <details class="prof-details">
+        <summary>新建 / 保存配置</summary>
+        <form class="prof-form" id="prof-form" style="margin-top:8px">
+          <input name="name" placeholder="配置名" required>
+          <input name="host" placeholder="host" value="127.0.0.1">
+          <input name="port" placeholder="port" value="3306">
+          <input name="user" placeholder="用户名">
+          <input name="password" type="password" placeholder="密码">
+          <input name="database" placeholder="数据库">
+          <div class="full">
+            <button type="submit" class="primary">保存配置</button>
+          </div>
+        </form>
+      </details>
+    </div>
+    <div class="section" style="border-bottom:none">
+      <h3>数据源浏览</h3>
+    </div>
+    <div class="tree" id="tree"><div class="empty">连接后显示库表</div></div>
+  </aside>
+
+  <section class="work">
+    <div class="toolbar">
+      <button id="btn-run" class="primary">运行 (Ctrl+Enter)</button>
+      <select id="history" title="历史 SQL"><option value="">历史记录…</option></select>
+      <span class="grow"></span>
+      <label>每页 <select id="page-size"><option>50</option><option selected>100</option><option>200</option><option>500</option></select></label>
+      <button id="btn-export" disabled>导出 CSV</button>
+    </div>
+    <textarea id="sql" spellcheck="false" placeholder="输入 SELECT 语句，例如：SELECT * FROM your_table LIMIT 20;"></textarea>
+    <div id="error-box" class="err-box" hidden></div>
+    <div class="results" id="results"><div class="empty">暂无结果</div></div>
+    <footer class="status">
+      <span id="st-session">-</span>
+      <span id="st-rows">-</span>
+      <span id="st-time">-</span>
+      <span id="st-page">-</span>
+    </footer>
+  </section>
+</main>
+
+<script>
+(() => {
+  const state = {
+    profiles: {},
+    session: null,
+    currentSql: "",
+    page: 1,
+    lastResult: null,
+    expanded: new Set(),
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  async function api(method, path, body) {
+    const opts = { method, headers: {} };
+    if (body !== undefined) {
+      opts.headers["Content-Type"] = "application/json";
+      opts.body = JSON.stringify(body);
+    }
+    const resp = await fetch(path, opts);
+    const data = await resp.json().catch(() => ({ ok: false, error: "bad response" }));
+    if (!resp.ok || data.ok === false) throw new Error(data.error || resp.statusText);
+    return data;
+  }
+
+  function showError(msg) {
+    const box = $("error-box");
+    box.hidden = !msg;
+    box.textContent = msg || "";
+  }
+
+  // ---------------------------------------------------------- profiles
+
+  async function loadProfiles() {
+    const data = await api("GET", "/api/profiles");
+    state.profiles = data.profiles || {};
+    const sel = $("profile-select");
+    sel.innerHTML = "";
+    for (const name of Object.keys(state.profiles).sort()) {
+      const opt = document.createElement("option");
+      opt.value = name; opt.textContent = name;
+      sel.appendChild(opt);
+    }
+    if (!sel.options.length) {
+      const opt = document.createElement("option");
+      opt.value = ""; opt.textContent = "(无配置)";
+      sel.appendChild(opt);
+    }
+  }
+
+  $("prof-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const fd = new FormData(ev.target);
+    const name = fd.get("name").trim();
+    if (!name) return;
+    const profile = {
+      kind: "mysql",
+      host: fd.get("host").trim(),
+      port: parseInt(fd.get("port") || "3306", 10),
+      user: fd.get("user").trim(),
+      password: fd.get("password"),
+      database: fd.get("database").trim(),
+    };
+    try {
+      await api("PUT", `/api/profiles/${encodeURIComponent(name)}`, profile);
+      await loadProfiles();
+      showError("");
+    } catch (e) { showError(e.message); }
+  });
+
+  // ---------------------------------------------------------- session
+
+  $("btn-connect").addEventListener("click", async () => {
+    const name = $("profile-select").value;
+    if (!name) { showError("请先选择或新建配置"); return; }
+    try {
+      const data = await api("POST", "/api/sessions", { profile_name: name });
+      state.session = data.session;
+      $("status").textContent = `已连接 · ${data.kind} ${data.database || ""}`;
+      $("status").classList.add("on");
+      $("btn-disconnect").hidden = false;
+      $("btn-export").disabled = false;
+      showError("");
+      await loadDatabases();
+    } catch (e) { showError(e.message); }
+  });
+
+  $("btn-disconnect").addEventListener("click", async () => {
+    if (state.session) {
+      try { await api("DELETE", `/api/sessions/${state.session}`); } catch (_) {}
+    }
+    state.session = null;
+    $("status").textContent = "未连接";
+    $("status").classList.remove("on");
+    $("btn-disconnect").hidden = true;
+    $("btn-export").disabled = true;
+    $("tree").innerHTML = '<div class="empty">连接后显示库表</div>';
+  });
+
+  // ---------------------------------------------------------- tree
+
+  async function loadDatabases() {
+    const data = await api("GET", `/api/sessions/${state.session}/databases`);
+    const tree = $("tree");
+    tree.innerHTML = "";
+    const ul = document.createElement("ul");
+    for (const db of data.databases) {
+      const li = document.createElement("li");
+      const node = document.createElement("div");
+      node.className = "node";
+      node.textContent = "▸ " + db;
+      const child = document.createElement("ul");
+      child.hidden = true;
+      node.addEventListener("click", async () => {
+        child.hidden = !child.hidden;
+        if (!child.dataset.loaded) {
+          await loadTables(db, child);
+          child.dataset.loaded = "1";
+        }
+      });
+      li.appendChild(node); li.appendChild(child);
+      ul.appendChild(li);
+    }
+    tree.appendChild(ul);
+  }
+
+  async function loadTables(db, container) {
+    const data = await api("GET", `/api/sessions/${state.session}/tables?schema=${encodeURIComponent(db)}`);
+    for (const t of data.tables) {
+      const li = document.createElement("li");
+      const node = document.createElement("div");
+      node.className = "node";
+      node.innerHTML = `▫ ${t.name} <span class="meta">${t.type}</span>`;
+      const cols = document.createElement("ul");
+      cols.hidden = true;
+      node.addEventListener("click", async () => {
+        cols.hidden = !cols.hidden;
+        if (!cols.dataset.loaded) {
+          await loadColumns(db, t.name, cols);
+          cols.dataset.loaded = "1";
+        }
+      });
+      li.appendChild(node); li.appendChild(cols);
+      container.appendChild(li);
+    }
+  }
+
+  async function loadColumns(db, table, container) {
+    const data = await api("GET",
+      `/api/sessions/${state.session}/columns?schema=${encodeURIComponent(db)}&table=${encodeURIComponent(table)}`);
+    for (const c of data.columns) {
+      const li = document.createElement("li");
+      li.className = "col";
+      li.textContent = `${c.name} · ${c.type}${c.nullable === "YES" ? " · null" : ""}`;
+      container.appendChild(li);
+    }
+  }
+
+  // ---------------------------------------------------------- query
+
+  function pushHistory(sql) {
+    let hist = JSON.parse(localStorage.getItem("thincloud-hist") || "[]");
+    hist = [sql, ...hist.filter((s) => s !== sql)].slice(0, 30);
+    localStorage.setItem("thincloud-hist", JSON.stringify(hist));
+    const sel = $("history");
+    sel.innerHTML = '<option value="">历史记录…</option>';
+    for (const s of hist) {
+      const opt = document.createElement("option");
+      opt.value = s; opt.textContent = s.length > 60 ? s.slice(0, 60) + "…" : s;
+      sel.appendChild(opt);
+    }
+  }
+
+  $("history").addEventListener("change", (ev) => {
+    if (ev.target.value) $("sql").value = ev.target.value;
+  });
+
+  async function runQuery(page) {
+    if (!state.session) { showError("请先连接数据库"); return; }
+    const sql = $("sql").value.trim();
+    if (!sql) { showError("请输入 SQL"); return; }
+    state.currentSql = sql; state.page = page || 1;
+    showError("");
+    try {
+      const data = await api("POST", `/api/sessions/${state.session}/query`, {
+        sql, page: state.page, page_size: parseInt($("page-size").value, 10),
+      });
+      state.lastResult = data.result;
+      pushHistory(sql);
+      renderResult(data.result);
+    } catch (e) { showError(e.message); }
+  }
+
+  function renderResult(r) {
+    const box = $("results");
+    if (!r.columns.length) {
+      box.innerHTML = '<div class="empty">语句执行成功，无结果集</div>';
+    } else {
+      const table = document.createElement("table");
+      table.className = "grid";
+      const thead = document.createElement("thead");
+      const trh = document.createElement("tr");
+      for (const col of r.columns) {
+        const th = document.createElement("th"); th.textContent = col; trh.appendChild(th);
+      }
+      thead.appendChild(trh); table.appendChild(thead);
+      const tbody = document.createElement("tbody");
+      for (const row of r.rows) {
+        const tr = document.createElement("tr");
+        for (const col of r.columns) {
+          const td = document.createElement("td");
+          const v = row[col];
+          if (v === null || v === undefined) { td.className = "null"; td.textContent = "NULL"; }
+          else td.textContent = typeof v === "object" ? JSON.stringify(v) : String(v);
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+      table.appendChild(tbody);
+      box.innerHTML = ""; box.appendChild(table);
+    }
+    $("st-session").textContent = `session ${state.session.slice(0, 8)}`;
+    $("st-rows").textContent = `共 ${r.total} 行`;
+    $("st-time").textContent = `${r.duration_ms} ms`;
+    const pages = Math.max(1, Math.ceil(r.total / r.page_size));
+    $("st-page").textContent = `第 ${r.page}/${pages} 页`;
+  }
+
+  $("btn-run").addEventListener("click", () => runQuery(1));
+  $("sql").addEventListener("keydown", (ev) => {
+    if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") { ev.preventDefault(); runQuery(1); }
+  });
+
+  $("btn-export").addEventListener("click", () => {
+    if (!state.session || !state.currentSql) return;
+    const url = `/api/sessions/${state.session}/export?sql=${encodeURIComponent(state.currentSql)}`;
+    window.open(url, "_blank");
+  });
+
+  // init
+  loadProfiles().catch((e) => showError(e.message));
+})();
+</script>
+</body>
+</html>

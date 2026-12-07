@@ -1,0 +1,24 @@
+{
+  "dev-mysql": {
+    "kind": "mysql",
+    "host": "127.0.0.1",
+    "port": 3306,
+    "user": "dev",
+    "password": "changeme",
+    "database": "app",
+    "charset": "utf8mb4",
+    "connect_timeout": 8,
+    "read_timeout": 30
+  },
+  "remote-mysql": {
+    "kind": "mysql",
+    "host": "10.0.0.20",
+    "port": 3306,
+    "user": "reader",
+    "password": "changeme",
+    "database": "report",
+    "charset": "utf8mb4",
+    "connect_timeout": 8,
+    "read_timeout": 30
+  }
+}

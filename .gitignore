@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Local secrets / runtime state
+.thincloud/
+profiles.json
+.env
+.gh_token
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
