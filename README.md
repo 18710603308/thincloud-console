@@ -44,7 +44,7 @@ THINCLOUD_PORT=8766 go run .
 
 提供 Windows x86_64、Linux x86_64/aarch64、macOS x86_64/aarch64 五种离线包，解压即用：
 
-- Windows：解压 `.zip` 后双击 `run.bat`。
+- Windows：解压 `.zip` 后双击包根目录的 `thincloud-console.exe`（无需启动脚本）。
 - Linux / macOS：解压 `.tar.gz` 后执行 `./run.sh`。
 
 包内是单个静态二进制：**不装 Go、Python、Node、JRE，不联网、不写系统目录**。重新打包方式见 [`docs/offline-build.md`](docs/offline-build.md)。

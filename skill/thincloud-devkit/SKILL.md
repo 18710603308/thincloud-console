@@ -55,7 +55,7 @@ go run .
 go run . --host 127.0.0.1 --port 8765
 ```
 
-目标机未装 Go 或禁止安装时，使用跨平台免安装离线包（Windows x86_64 / Linux x86_64·aarch64 / macOS x86_64·aarch64）：Windows 双击 `run.bat`，Linux/macOS 执行 `./run.sh`。打包方式见仓库内 `docs/offline-build.md`。
+目标机未装 Go 或禁止安装时，使用跨平台免安装离线包（Windows x86_64 / Linux x86_64·aarch64 / macOS x86_64·aarch64）：Windows 双击包根目录的 `thincloud-console.exe`，Linux/macOS 执行 `./run.sh`。打包方式见仓库内 `docs/offline-build.md`。
 
 浏览器打开 `http://127.0.0.1:8765`，在页面内保存连接配置、连接、浏览库表、执行只读查询、导出 CSV。
 

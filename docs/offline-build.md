@@ -22,7 +22,7 @@
 
 | 目标包 | GOOS / GOARCH | 归档 | 启动 |
 | --- | --- | --- | --- |
-| `thincloud-console-windows-x86_64` | `windows/amd64` | `.zip` | `run.bat` |
+| `thincloud-console-windows-x86_64` | `windows/amd64` | `.zip` | 双击 `thincloud-console.exe` |
 | `thincloud-console-linux-x86_64` | `linux/amd64` | `.tar.gz` | `./run.sh` |
 | `thincloud-console-linux-aarch64` | `linux/arm64` | `.tar.gz` | `./run.sh` |
 | `thincloud-console-macos-x86_64` | `darwin/amd64` | `.tar.gz` | `./run.sh` |
@@ -50,17 +50,17 @@ bash scripts/build-offline-bundle.sh linux-x86_64 macos-aarch64
 ```
 dist/
 ├── <target>/thincloud-console/
-│   ├── bin/
-│   │   └── console[.exe]     # 静态二进制，内嵌前端 + MySQL 驱动
-│   ├── run.bat / run.sh      # 启动脚本（按平台二选一）
+│   ├── thincloud-console.exe # Windows 静态二进制（包根目录，双击运行）
+│   ├── bin/console           # Linux / macOS 静态二进制
+│   ├── run.sh                # Linux / macOS 启动脚本
 │   └── README-OFFLINE.md
 └── thincloud-console-<target>.<zip|tar.gz>
 ```
 
 ## 5. 目标机使用
 
-1. 解压对应平台的压缩包，保持 `bin/` 与启动脚本同级。
-2. 启动：Windows 双击 `run.bat`；Linux/macOS 执行 `./run.sh`。可传参换端口：`--port 8766`，或设环境变量 `THINCLOUD_PORT`。
+1. 解压对应平台的压缩包；Windows 包根目录即为可执行 `thincloud-console.exe`，Unix 包保持 `bin/` 与 `run.sh` 同级。
+2. 启动：Windows 双击 `thincloud-console.exe`；Linux/macOS 执行 `./run.sh`。可传参换端口：`--port 8766`，或设环境变量 `THINCLOUD_PORT`。
 3. 启动后自动打开浏览器 `http://127.0.0.1:8765`；未自动打开时手动访问。
 4. 连接配置保存在用户目录：Linux/macOS `~/.thincloud/profiles.json`，Windows `%USERPROFILE%\.thincloud\profiles.json`，可用 `THINCLOUD_CONFIG_DIR` 改路径。
 

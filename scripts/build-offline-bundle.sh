@@ -40,17 +40,26 @@ build_target() {
 
   local bundle="$DIST/$target/thincloud-console"
   rm -rf "$DIST/$target"
-  mkdir -p "$bundle/bin"
+  mkdir -p "$bundle"
+
+  # Windows: a root-level .exe you double-click directly, no launcher script.
+  # Unix:    bin/console started by run.sh (no executable double-click idiom).
+  local binPath
+  if [[ "$target" == windows-* ]]; then
+    binPath="thincloud-console.exe"
+  else
+    mkdir -p "$bundle/bin"
+    binPath="bin/console"
+  fi
 
   echo "[build] $target ($goos/$goarch)"
   GOOS="$goos" GOARCH="$goarch" CGO_ENABLED=0 \
     go build -mod=vendor -trimpath -ldflags "-s -w" \
-    -o "$bundle/bin/console$ext" .
+    -o "$bundle/$binPath" .
 
   local archive
   cp "$ROOT/scripts/bundle/README-OFFLINE.md" "$bundle/README-OFFLINE.md"
   if [[ "$target" == windows-* ]]; then
-    cp "$ROOT/scripts/bundle/run.bat" "$bundle/run.bat"
     archive="$DIST/thincloud-console-$target.zip"
     ( cd "$DIST/$target" && zip -qr "$archive" "thincloud-console" )
   else
