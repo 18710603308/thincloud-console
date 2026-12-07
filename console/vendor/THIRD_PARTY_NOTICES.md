@@ -28,3 +28,13 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## CPython 3.12.16 (bundled only in offline archives)
+
+- **Source**: [python-build-standalone](https://github.com/astral-sh/python-build-standalone)
+  release `20261201`, `install_only` relocatable tarballs.
+- **License**: PSF-2.0 / Apache-2.0; the bundled `runtime/` directory carries
+  its own license text.
+- **Why bundled**: the offline archive runs on machines without a Python
+  installation. The interpreter and standard library are unchanged upstream
+  builds; no third-party Python packages are added to `site-packages`.

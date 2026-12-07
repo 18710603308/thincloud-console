@@ -38,9 +38,14 @@ python3 -m console
 python3 -m console --host 127.0.0.1 --port 8765
 ```
 
-### 方式 B：Windows x64 免安装离线包
+### 方式 B：跨平台免安装离线包
 
-解压离线压缩包后双击 `run.bat` 即可。包内捆绑 embeddable Python 3.12：**不装 Python、不联网、不 pip、不写注册表**。重新打包方式见 [`docs/offline-build.md`](docs/offline-build.md)。
+提供 Windows x86_64、Linux x86_64/aarch64、macOS x86_64/aarch64 五种离线包，解压即用：
+
+- Windows：解压 `.zip` 后双击 `run.bat`。
+- Linux / macOS：解压 `.tar.gz` 后执行 `./run.sh`。
+
+包内捆绑可重定位 CPython 3.12：**不装 Python、不联网、不 pip、不写系统目录**。重新打包方式见 [`docs/offline-build.md`](docs/offline-build.md)。
 
 ### 配置管理 CLI
 

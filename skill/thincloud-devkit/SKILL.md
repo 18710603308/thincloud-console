@@ -50,7 +50,7 @@ python3 -m console
 python3 -m console --host 127.0.0.1 --port 8765
 ```
 
-目标机未装 Python 或禁止安装时，使用 Windows x64 免安装离线包：解压后双击 `run.bat`（包内捆绑 embeddable Python 3.12）。打包方式见 `references/../docs/offline-build.md`（仓库内 `docs/offline-build.md`）。
+目标机未装 Python 或禁止安装时，使用跨平台免安装离线包（Windows x86_64 / Linux x86_64·aarch64 / macOS x86_64·aarch64）：Windows 双击 `run.bat`，Linux/macOS 执行 `./run.sh`；包内捆绑可重定位 CPython 3.12。打包方式见仓库内 `docs/offline-build.md`。
 
 浏览器打开 `http://127.0.0.1:8765`，在页面内保存连接配置、连接、浏览库表、执行只读查询、导出 CSV。
 
