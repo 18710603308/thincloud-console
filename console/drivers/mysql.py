@@ -8,12 +8,22 @@ from __future__ import annotations
 
 import datetime
 import decimal
+import os
+import sys
 import time
 import uuid
 from typing import Any, Sequence
 
-import pymysql
-import pymysql.cursors
+# Offline build: PyMySQL is vendored under console/vendor, no pip install.
+# Inserted at position 0 so the vendored copy wins over any site-packages.
+_VENDOR_DIR = os.path.normpath(
+    os.path.join(os.path.dirname(__file__), "..", "vendor")
+)
+if _VENDOR_DIR not in sys.path:
+    sys.path.insert(0, _VENDOR_DIR)
+
+import pymysql  # noqa: E402
+import pymysql.cursors  # noqa: E402
 
 from .base import DBDriver, QueryResult
 

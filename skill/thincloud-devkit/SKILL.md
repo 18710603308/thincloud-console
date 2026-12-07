@@ -40,16 +40,17 @@ python3 skill/thincloud-devkit/scripts/detect-env.py --json   # 结构化输出
 
 ### 3. 启动本地 MySQL 兜底控制台
 
-```bash
-# 安装纯 Python 驱动（可离线装 wheel）
-pip install -r requirements.txt
+驱动已内联在 `console/vendor`，**无需 pip、无需联网**。
 
-# 启动，默认 127.0.0.1:8765
+```bash
+# 已有 Python 3.8+：源码启动，默认 127.0.0.1:8765
 python3 -m console
 
 # 自定义端口 / 绑定地址
 python3 -m console --host 127.0.0.1 --port 8765
 ```
+
+目标机未装 Python 或禁止安装时，使用 Windows x64 免安装离线包：解压后双击 `run.bat`（包内捆绑 embeddable Python 3.12）。打包方式见 `references/../docs/offline-build.md`（仓库内 `docs/offline-build.md`）。
 
 浏览器打开 `http://127.0.0.1:8765`，在页面内保存连接配置、连接、浏览库表、执行只读查询、导出 CSV。
 

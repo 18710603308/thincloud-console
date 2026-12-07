@@ -1,1 +1,7 @@
-PyMySQL>=1.1.0
+# Offline build: PyMySQL 2.2.8 is vendored under console/vendor/pymysql.
+# The console runs with the Python standard library only — no pip install,
+# no network access is required at runtime.
+#
+# Optional (online development only): install the driver from PyPI instead
+# of using the vendored copy:
+#   pip install "PyMySQL>=1.1.0"

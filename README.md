@@ -7,7 +7,7 @@
 
 低性能云桌面上，IntelliJ / Eclipse / VS Code 与 DBeaver、Electron 型数据库客户端往往卡顿明显。本仓库先调研现成开源方案（见 [`docs/toolchain-survey.md`](docs/toolchain-survey.md)），再提供一个可离线落地的自研兜底：
 
-- **后端**：Python 标准库 `http.server` + PyMySQL（纯 Python 驱动），无 Web 框架、无构建步骤。
+- **后端**：Python 标准库 `http.server` + 内联 PyMySQL（纯 Python 驱动，已 vendor，无需 pip），无 Web 框架、无构建步骤。
 - **前端**：单文件原生 JS / CSS，无框架、无 CDN 依赖，离线可开。
 - **会话**：本地回环 `127.0.0.1`，按会话持有连接，只读查询默认开启。
 - **扩展**：新增数据源只需实现 `DBDriver` 接口并注册，HTTP 层与前端不动。
@@ -23,15 +23,13 @@
 
 ## 快速开始
 
+### 方式 A：源码运行（已有 Python 3.8+）
+
+无需 pip 安装，数据库驱动已内联在 `console/vendor`：
+
 ```bash
-# 1. 安装纯 Python 驱动（可离线安装 wheel）
-pip install -r requirements.txt
-
-# 2. 启动控制台（默认 127.0.0.1:8765）
 python3 -m console
-
-# 3. 浏览器打开
-#    http://127.0.0.1:8765
+# 浏览器打开 http://127.0.0.1:8765
 ```
 
 自定义绑定：
@@ -39,6 +37,10 @@ python3 -m console
 ```bash
 python3 -m console --host 127.0.0.1 --port 8765
 ```
+
+### 方式 B：Windows x64 免安装离线包
+
+解压离线压缩包后双击 `run.bat` 即可。包内捆绑 embeddable Python 3.12：**不装 Python、不联网、不 pip、不写注册表**。重新打包方式见 [`docs/offline-build.md`](docs/offline-build.md)。
 
 ### 配置管理 CLI
 
@@ -68,8 +70,9 @@ python3 skill/thincloud-devkit/scripts/detect-env.py --json
 │   ├── server.py
 │   ├── config.py
 │   ├── __main__.py
+│   ├── vendor/pymysql/       # 内联纯 Python 驱动（离线，无需 pip）
 │   └── drivers/
-│       ├── base.py           # DBDriver 接口契约
+│       ├── base.py            # DBDriver 接口契约
 │       ├── registry.py       # 驱动注册表
 │       └── mysql.py          # MySQL / MariaDB 适配器
 ├── web/index.html            # 单页前端
@@ -77,9 +80,12 @@ python3 skill/thincloud-devkit/scripts/detect-env.py --json
 │   ├── SKILL.md
 │   ├── scripts/              # 环境检测 / 配置 CLI
 │   └── references/           # 工具链选型与扩展指南
-├── docs/                     # 调研、架构、扩展文档
+├── docs/                     # 调研、架构、离线打包、扩展文档
 ├── examples/                 # 连接配置示例
-├── scripts/                  # 启动辅助脚本
+├── scripts/
+│   ├── run-console.sh         # Linux/mac 启动脚本
+│   ├── build-offline-bundle.sh # Windows 离线包构建脚本
+│   └── bundle/                # 离线包启动器 / 批处理 / 说明
 └── tests/                    # 单元测试 + HTTP 冒烟测试
 ```
 
