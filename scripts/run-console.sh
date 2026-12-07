@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Launch thincloud-console locally.
+# Launch thincloud-console from source (development / build machine).
 # Usage: ./scripts/run-console.sh [port]
 set -euo pipefail
 
@@ -7,9 +7,9 @@ PORT="${1:-8765}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-if ! python3 -c "import pymysql" 2>/dev/null; then
-  echo "[thincloud] installing PyMySQL ..."
-  pip3 install -r requirements.txt
+# Compile frontend once (skip if static/main.js already present and up to date).
+if [[ ! -f web/static/main.js ]]; then
+  ( cd web && tsc -p tsconfig.json )
 fi
 
-exec python3 -m console --host 127.0.0.1 --port "$PORT"
+exec go run . --host 127.0.0.1 --port "$PORT"

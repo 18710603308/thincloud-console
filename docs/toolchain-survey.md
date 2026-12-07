@@ -51,19 +51,19 @@
 | Adminer | Web | 单 PHP 文件（约 500KB） | 运行时轻 | Apache / GPL | 需 PHP 运行时 | 现成首选（前提：环境已有 PHP）；无 PHP 则不落地 |
 | mycli | CLI | Python | 低 | BSD | 全平台 | 命令行补充，非 GUI |
 | dbx (`t8y2/dbx`) | 桌面 / Docker / Web / CLI | Tauri 2 + Rust + Vue 3 | 约 25MB 单二进制，不捆绑 Chromium/JRE | Apache-2.0 | Win / macOS / Linux | **Windows x64 首选实测候选**；需核对预编译包架构与运行依赖，项目较新需实测稳定性 |
-| 自研兜底（本仓库 `console/`） | 本地 Web | Python 标准库 `http.server` + PyMySQL（纯 Python）+ 单页原生 JS | 无构建步骤、无 Electron/PHP/JRE 捆绑 | Apache-2.0 | 跨平台 | 现成方案安装受限或不满足时启用 |
+| 自研兜底（本仓库 `internal/`） | 本地 Web | 纯 Go 静态二进制（`net/http` + go-sql-driver/mysql）+ TypeScript 编译的静态 JS | 单二进制品 6MB 级，无 Electron/PHP/JRE/Python/Node 捆绑 | Apache-2.0 | 跨平台 | 现成方案安装受限或不满足时启用 |
 
 ### 4.1 关键取舍说明
 
 - **Electron 系（Beekeeper / DbGate）**：功能与体验好，但每个实例都携带 Chromium 渲染进程，薄桌面常驻内存与启动速度都不占优。
 - **Adminer**：单文件、极轻，但强依赖 PHP 运行时与会话扩展；信创桌面若未装 PHP，落地成本反而高。
 - **dbx**：Tauri 方案用系统 WebView + Rust 后端，二进制小、无捆绑运行时，并覆盖 MySQL / PostgreSQL / SQLite / Redis / MongoDB 及达梦、金仓、openGauss、GoldenDB 等国产库；Windows x64 可直接取 release 包实测。风险点：预编译包是否覆盖目标架构、Linux 下 webkit2gtk 依赖、项目成熟度需在真实环境验证。
-- **自研兜底**：当外部二进制无法安装、又没有 PHP 时，复用桌面已有的 Python 运行时起本地 Web 控制台；后端仅用标准库 + 纯 Python 驱动，前端单文件原生 JS、无打包步骤。
+- **自研兜底**：当外部二进制无法安装、又没有 PHP 时，本地起一个纯 Go 静态二进制 Relay；前端由 TypeScript 在构建期编译为静态 JS 并内嵌，目标机无需任何语言运行时。
 
 ## 5. 决策记录（ADR）
 
 1. Windows x64 环境先下载 **dbx** release 实测：连接速度、常驻内存、SQL 编辑与结果浏览是否满足日常开发。
-2. 若 dbx 安装受限、稳定性不足，或环境无 PHP 导致 Adminer 不可用，启用本仓库自研兜底 `console/`。
+2. 若 dbx 安装受限、稳定性不足，或环境无 PHP 导致 Adminer 不可用，启用本仓库自研兜底 `internal/`。
 3. 自研边界：库表浏览、只读 SQL 查询、结果分页、CSV 导出；**不**做 ER 图、数据建模、AI 助手、可视化图表。
 4. 横向扩展：后端走驱动适配器接口，新增数据源只需实现接口并注册；前端与 HTTP 层不随数据源改动。
 

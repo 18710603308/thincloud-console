@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Detect the current environment for thincloud-devkit decisions.
 
-Reports OS / architecture / RAM / available language runtimes / key Python
-modules. Works on Linux, Windows and macOS; unknown values are reported as
-``null`` rather than guessed.
+Reports OS / architecture / RAM / available language runtimes (Go, Java,
+Node, Python). Works on Linux, Windows and macOS; unknown values are reported
+as ``null`` rather than guessed.
 
 Usage:
     detect-env.py [--json]
@@ -65,14 +65,6 @@ def _run_version(cmd: list[str]) -> str | None:
         return None
 
 
-def _python_module_present(module: str) -> bool:
-    try:
-        __import__(module)
-        return True
-    except ImportError:
-        return False
-
-
 def collect() -> dict[str, Any]:
     return {
         "os": {
@@ -83,12 +75,10 @@ def collect() -> dict[str, Any]:
         },
         "ram_mb": _ram_mb(),
         "runtimes": {
-            "python": sys.version.split()[0],
+            "go": _run_version(["go", "version"]),
             "java": _run_version(["java", "-version"]),
             "node": _run_version(["node", "-v"]),
-        },
-        "python_modules": {
-            "pymysql": _python_module_present("pymysql"),
+            "python": sys.version.split()[0],
         },
     }
 
@@ -109,9 +99,6 @@ def main() -> None:
     print("== 运行时 ==")
     for name, version in info["runtimes"].items():
         print(f"  {name}: {version or '未安装'}")
-    print("== Python 模块 ==")
-    for name, present in info["python_modules"].items():
-        print(f"  {name}: {'已安装' if present else '缺失'}")
 
 
 if __name__ == "__main__":

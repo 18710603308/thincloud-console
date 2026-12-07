@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>thincloud-console</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header>
+    <span class="brand">thincloud-console</span>
+    <span id="status" class="badge">未连接</span>
+    <span class="spacer"></span>
+    <button id="btn-disconnect" hidden>断开连接</button>
+  </header>
+
+  <main>
+    <aside>
+      <div class="section">
+        <h3>连接配置</h3>
+        <div class="profile-row">
+          <select id="profile-select"></select>
+          <button id="btn-connect" class="primary">连接</button>
+          <button id="btn-delete-profile" class="danger" title="删除当前配置">删除</button>
+        </div>
+        <details class="prof-details">
+          <summary>新建 / 保存配置</summary>
+          <form class="prof-form" id="prof-form" style="margin-top:8px">
+            <input name="name" placeholder="配置名" required>
+            <input name="host" placeholder="host" value="127.0.0.1">
+            <input name="port" placeholder="port" value="3306">
+            <input name="user" placeholder="用户名">
+            <input name="password" type="password" placeholder="密码">
+            <input name="database" placeholder="数据库">
+            <div class="full">
+              <button type="submit" class="primary">保存配置</button>
+            </div>
+          </form>
+        </details>
+      </div>
+
+      <div class="section" style="border-bottom:none">
+        <h3>数据源浏览</h3>
+        <input id="tree-filter" class="tree-filter" placeholder="过滤库 / 表名…" spellcheck="false">
+      </div>
+      <div class="tree" id="tree"><div class="empty">连接后显示库表</div></div>
+    </aside>
+
+    <section class="work">
+      <div class="toolbar">
+        <button id="btn-run" class="primary">运行 (Ctrl+Enter)</button>
+        <select id="history" title="历史 SQL"><option value="">历史记录…</option></select>
+        <span class="grow"></span>
+        <input id="row-filter" class="filter" placeholder="过滤当前结果行…" spellcheck="false">
+        <label>每页
+          <select id="page-size">
+            <option>50</option>
+            <option selected>100</option>
+            <option>200</option>
+            <option>500</option>
+          </select>
+        </label>
+        <span class="pager">
+          <button id="btn-prev" disabled>‹ 上一页</button>
+          <button id="btn-next" disabled>下一页 ›</button>
+        </span>
+        <button id="btn-export" disabled>导出 CSV</button>
+      </div>
+
+      <textarea id="sql" spellcheck="false" placeholder="输入 SELECT 语句，例如：SELECT * FROM your_table LIMIT 20;"></textarea>
+      <div id="error-box" class="err-box" hidden></div>
+      <div class="results" id="results"><div class="empty">暂无结果</div></div>
+
+      <footer class="status">
+        <span id="st-session">-</span>
+        <span id="st-rows">-</span>
+        <span id="st-time">-</span>
+        <span id="st-page">-</span>
+      </footer>
+    </section>
+  </main>
+
+  <script src="/main.js"></script>
+</body>
+</html>

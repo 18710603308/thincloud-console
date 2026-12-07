@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """CLI wrapper for thincloud-console connection profiles.
 
+Operates directly on ``~/.thincloud/profiles.json`` (override with
+``THINCLOUD_CONFIG_DIR``), the same file the Go relay reads and writes. No
+backend package import is required, so this CLI works in the offline bundle.
+
 Subcommands:
     list                     list profiles (passwords redacted)
     show --name NAME         show one profile (redacted)
@@ -16,18 +20,59 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
+from typing import Any
 
-# skill/thincloud-devkit/scripts/ -> repository root
-REPO_ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(REPO_ROOT))
+REDACTED = "********"
 
-from console import config  # noqa: E402
+
+def config_dir() -> Path:
+    path = os.environ.get("THINCLOUD_CONFIG_DIR")
+    if path:
+        return Path(path)
+    return Path.home() / ".thincloud"
+
+
+def profiles_path() -> Path:
+    return config_dir() / "profiles.json"
+
+
+def load() -> dict[str, dict[str, Any]]:
+    path = profiles_path()
+    if not path.exists():
+        return {}
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return {}
+
+
+def save(profiles: dict[str, dict[str, Any]]) -> None:
+    path = profiles_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(profiles, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    try:
+        path.chmod(0o600)
+    except OSError:
+        pass
+
+
+def mask(profiles: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    out: dict[str, dict[str, Any]] = {}
+    for name, profile in profiles.items():
+        item = dict(profile)
+        if item.get("password"):
+            item["password"] = REDACTED
+        out[name] = item
+    return out
 
 
 def _cmd_list(_: argparse.Namespace) -> None:
-    profiles = config.mask_profiles(config.load_profiles())
+    profiles = mask(load())
     if not profiles:
         print("(无配置)")
         return
@@ -35,7 +80,7 @@ def _cmd_list(_: argparse.Namespace) -> None:
 
 
 def _cmd_show(args: argparse.Namespace) -> None:
-    profiles = config.mask_profiles(config.load_profiles())
+    profiles = mask(load())
     if args.name not in profiles:
         print(f"配置不存在: {args.name}", file=sys.stderr)
         sys.exit(1)
@@ -55,14 +100,19 @@ def _cmd_add(args: argparse.Namespace) -> None:
         "read_timeout": args.read_timeout,
     }
     profile = {k: v for k, v in profile.items() if v is not None}
-    config.save_profile(args.name, profile)
+    profiles = load()
+    profiles[args.name] = profile
+    save(profiles)
     print(f"已保存配置: {args.name}")
 
 
 def _cmd_remove(args: argparse.Namespace) -> None:
-    if not config.delete_profile(args.name):
+    profiles = load()
+    if args.name not in profiles:
         print(f"配置不存在: {args.name}", file=sys.stderr)
         sys.exit(1)
+    del profiles[args.name]
+    save(profiles)
     print(f"已删除配置: {args.name}")
 
 

@@ -1,24 +1,25 @@
-# 自研兜底控制台：架构说明
+# 本地控制台：架构说明
 
 ## 1. 设计目标
 
-- **轻量**：不捆绑 JRE / Chromium / PHP；后端仅依赖 Python 标准库 + 纯 Python 的 PyMySQL；前端单文件原生 JS，无构建步骤。
-- **高效**：本地回环通信、结果分页、按需加载库表结构、常驻进程只有一个 Python 解释器。
+- **轻量**：不捆绑 JRE / Chromium / PHP / Python 运行时；后端是单个纯 Go 静态二进制，前端是编译后的静态 JS/CSS，内嵌在二进制里。
+- **高效**：本地回环通信、结果分页、按需加载库表结构；常驻进程只有一个 Relay 进程。
 - **可扩展**：数据源通过适配器接口隔离，新增数据库类型不改 HTTP 层与前端。
-- **可落地**：支持离线安装（PyMySQL 纯 Python wheel），配置文件本地保存、权限收敛。
+- **可落地**：纯离线、免安装、跨平台交叉编译；配置文件本地保存、权限收敛。
 
 ## 2. 分层
 
 ```
-web/index.html            单页前端：配置管理 / 库表树 / SQL 编辑器 / 结果网格 / 导出
+web/static/index.html      前端页面：配置管理 / 库表树 / SQL 编辑器 / 结果网格 / 导出
+web/src/main.ts            前端 TypeScript 源码（tsc 编译为 static/main.js）
         │  HTTP + JSON（仅 127.0.0.1）
-console/server.py         路由、会话管理、请求校验、CSV 导出、静态页托管
+internal/server            路由、会话管理、请求校验、CSV 导出、静态资源托管
         │  依赖抽象接口
-console/drivers/base.py    DBDriver 适配器契约 + QueryResult 归一化结果
+internal/driver            Driver 适配器契约 + QueryResult 归一化结果
         │
-console/drivers/mysql.py   MySQL / MariaDB 适配器（PyMySQL）
-console/drivers/registry.py 驱动注册表（新增数据源在此登记）
-console/config.py          连接配置本地存储（~/.thincloud/profiles.json）
+internal/driver/mysql       MySQL / MariaDB 适配器（go-sql-driver/mysql，纯 Go）
+internal/registry          驱动注册表（新增数据源在此登记）
+internal/config            连接配置本地存储（~/.thincloud/profiles.json）
 ```
 
 ## 3. HTTP API
@@ -40,7 +41,7 @@ console/config.py          连接配置本地存储（~/.thincloud/profiles.json
 ## 4. 会话与并发模型
 
 - 每个会话持有一个驱动实例（即一条底层连接）。
-- 会话级锁保证同一连接串行使用，避免驱动/连接被并发请求破坏。
+- 会话级锁保证同一连接串行使用，避免连接被并发请求破坏。
 - 进程内会话表随进程退出释放；不做连接池（本地单人控制台，保持简单）。
 
 ## 5. 安全边界
@@ -52,27 +53,29 @@ console/config.py          连接配置本地存储（~/.thincloud/profiles.json
 
 ## 6. 性能取舍
 
-- 结果集在服务端分页切片，避免大结果集一次性进内存与浏览器。
+- 结果集在服务端分页切片；单查询最多拉取 `maxRows`（5000）行进内存，超出置 `truncated`。
 - 表结构按需懒加载（点库才查表，点表才查列）。
-- 前端无框架、无打包、无 CDN 依赖，离线可开。
+- 前端无框架、无 CDN 依赖；TS 在构建期编译为单个静态 JS，目标机不需要 Node。
 - 不做 ORM、不做查询计划可视化、不做 AI 助手，控制功能面以保轻量。
 
 ## 7. 目录结构
 
 ```
 thincloud-console/
-├── console/              # 后端包
-│   ├── server.py
-│   ├── config.py
-│   ├── __main__.py       # python -m console
-│   └── drivers/
-│       ├── base.py
-│       ├── registry.py
-│       └── mysql.py
-├── web/index.html        # 单页前端
-├── scripts/              # 运维 / 环境检测脚本
-├── skill/thincloud-devkit/  # 可横向扩展的 Skill 封装
-├── docs/                 # 调研、架构、扩展文档
-├── examples/             # 配置示例
-└── tests/                # 单元 + HTTP 冒烟测试
+├── main.go                       # 入口：解析参数、内嵌静态资源、启动 HTTP 服务
+├── internal/
+│   ├── config/                   # 配置存储与脱敏
+│   ├── driver/                   # Driver 接口、Table/Column/QueryResult 类型
+│   ├── driver/mysql/             # MySQL 适配器
+│   ├── registry/                 # 驱动注册表
+│   └── server/                   # HTTP 路由与会话
+├── web/
+│   ├── src/main.ts               # 前端 TS 源码
+│   ├── static/                   # 编译产物：index.html / app.css / main.js
+│   └── tsconfig.json
+├── legacy/python-console/        # 早期 Python 实现（归档参考，不参与构建）
+├── scripts/                      # 打包 / 启动脚本
+├── skill/thincloud-devkit/       # 可横向扩展的 Skill 封装
+├── docs/                          # 调研、架构、扩展文档
+└── examples/                     # 配置示例
 ```

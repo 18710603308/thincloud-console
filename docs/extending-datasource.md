@@ -1,60 +1,66 @@
 # 新增数据源适配器指南
 
-后端以 `DBDriver` 接口隔离不同数据库。新增一种数据源（PostgreSQL、SQLite、Oracle、达梦、金仓……）只需实现接口并注册，**不需要改动 `server.py` 与前端**。
+后端以 `driver.Driver` 接口隔离不同数据库。新增一种数据源（PostgreSQL、SQLite、Oracle、达梦、金仓……）只需实现接口并注册，**不需要改动 `internal/server` 与前端**。
 
 ## 1. 实现步骤
 
-1. 在 `console/drivers/` 新建适配器模块，例如 `postgres.py`。
-2. 继承 `console.drivers.base.DBDriver`，实现全部抽象方法。
-3. 在 `console/drivers/registry.py` 导入并加入 `DRIVERS` 注册表。
+1. 在 `internal/driver/` 新建适配器包，例如 `internal/driver/postgres`。
+2. 实现 `driver.Driver` 全部方法，构造函数签名为 `func New(p config.Profile) (driver.Driver, error)`。
+3. 在 `internal/registry/registry.go` 的 `registry` 表登记构造函数。
 4. 在 `examples/profiles.example.json` 补充配置示例。
-5. 补单元测试；如驱动需要额外依赖，写入 `requirements.txt` 并注明离线 wheel 来源。
-6. 在本文档登记该数据源的连接参数与已知限制。
+5. 补 Go 单元测试；驱动依赖写入 `go.mod` 并随 `go mod vendor` 内联。
 
 ## 2. 接口契约
 
-```python
-from console.drivers.base import DBDriver, QueryResult
+```go
+package postgres
 
-class PostgresDriver(DBDriver):
-    driver_name = "postgres"
+import (
+    "github.com/18710603308/thincloud-console/internal/config"
+    "github.com/18710603308/thincloud-console/internal/driver"
+)
 
-    def connect(self, profile: dict) -> None: ...
-    def close(self) -> None: ...
-    def ping(self) -> bool: ...
-    def databases(self) -> list[str]: ...
-    def tables(self, schema: str) -> list[dict[str, str]]: ...
-    def columns(self, schema: str, table: str) -> list[dict]: ...
-    def run_query(self, sql, params=None, page=1, page_size=100, readonly=True) -> QueryResult: ...
+type Driver struct{ /* 底层连接 */ }
+
+func New(p config.Profile) (driver.Driver, error) { /* 建立连接并 Ping */ }
+
+func (d *Driver) Kind() string                                  { return "postgres" }
+func (d *Driver) Close() error                                   { ... }
+func (d *Driver) Ping() error                                    { ... }
+func (d *Driver) Databases() ([]string, error)                  { ... }
+func (d *Driver) Tables(schema string) ([]driver.Table, error)    { ... }
+func (d *Driver) Columns(schema, table string) ([]driver.Column, error) { ... }
+func (d *Driver) Query(sql string, page, pageSize int, readonly bool) (*driver.QueryResult, error) { ... }
 ```
 
 ### 方法约定
 
-- `connect(profile)`：从配置字典取 `host / port / user / password / database / ...`，建立底层连接；重复调用应先关闭旧连接。
-- `close()`：幂等关闭，吞掉关闭期异常。
-- `ping()`：连接存活探测，允许安全重连。
-- `databases()`：返回可访问库 / schema 名称列表；系统库可在驱动侧过滤。
-- `tables(schema)`：返回 `[{"name": ..., "type": "BASE TABLE" | "VIEW"}, ...]`。
-- `columns(schema, table)`：返回字段描述，字段名建议对齐 MySQL 适配器：`name / type / nullable / default_value / comment / key`。
-- `run_query(...)`：返回归一化的 `QueryResult`；`readonly=True` 时必须拒绝写操作与 DDL。
+- `New(profile)`：从配置取 `host / port / user / password / database / ...`，建立底层连接并完成存活探测；失败返回错误。
+- `Close()`：幂等关闭，吞掉关闭期异常。
+- `Ping()`：连接存活探测。
+- `Databases()`：返回可访问库 / schema 名称列表；系统库可在驱动侧过滤。
+- `Tables(schema)`：返回 `[]driver.Table{Name, Type}`，`Type` 如 `BASE TABLE` / `VIEW`。
+- `Columns(schema, table)`：返回 `[]driver.Column`，字段对齐 MySQL 适配器：`Name / Type / Nullable / DefaultValue / Comment / Key`。
+- `Query(...)`：返回归一化 `*driver.QueryResult`；`readonly=true` 时必须拒绝写操作与 DDL。
 
 ### 结果归一化要求
 
-- 列名来自游标元数据；行以字典返回，键为列名。
-- 日期时间、Decimal、字节、UUID 等类型需转成 JSON 安全值（参考 `mysql.json_safe`）。
-- 分页在驱动侧切片；`total` 为未分页前的总行数，`truncated` 表示是否存在更多页。
+- 列名来自结果集元数据；行以 `map[string]any` 返回，键为列名。
+- 日期时间、Decimal、字节、UUID 等类型需转成 JSON 安全值（参考 `mysql.normalize`）。
+- 分页在驱动侧切片；`Total` 为未分页前的总行数，`Truncated` 表示是否触及内存上限。
 
 ## 3. 注册示例
 
-```python
-# console/drivers/registry.py
-from .base import DBDriver
-from .mysql import MysqlDriver
-from .postgres import PostgresDriver
+```go
+// internal/registry/registry.go
+import (
+    "github.com/.../internal/driver/mysql"
+    "github.com/.../internal/driver/postgres"
+)
 
-DRIVERS: dict[str, type[DBDriver]] = {
-    MysqlDriver.driver_name: MysqlDriver,
-    PostgresDriver.driver_name: PostgresDriver,
+var registry = map[string]driver.Constructor{
+    "mysql":   mysql.New,
+    "postgres": postgres.New,
 }
 ```
 
@@ -75,7 +81,7 @@ DRIVERS: dict[str, type[DBDriver]] = {
 
 ## 5. 扩展检查清单
 
-- [ ] 驱动可在离线环境安装（纯 Python 或提供目标架构 wheel / 二进制）。
+- [ ] 驱动可在离线环境构建（纯 Go 或提供目标架构静态库），随 `go mod vendor` 内联。
 - [ ] 只读模式正确拦截写语句。
 - [ ] 特殊类型已序列化，前端网格不会渲染 `[object Object]`。
 - [ ] 错误信息可读懂，不把连接串 / 密码回显给前端。
@@ -85,7 +91,7 @@ DRIVERS: dict[str, type[DBDriver]] = {
 
 | kind | 适配器 | 驱动依赖 | 状态 |
 | --- | --- | --- | --- |
-| `mysql` | `console/drivers/mysql.py` | PyMySQL（纯 Python） | 已实现 |
-| `postgres` | — | psycopg / psycopg2-binary | 规划中 |
-| `sqlite` | — | 标准库 `sqlite3` | 规划中 |
-| `dm`（达梦） | — | 达梦官方 Python 驱动 | 规划中 |
+| `mysql` | `internal/driver/mysql` | go-sql-driver/mysql（纯 Go） | 已实现 |
+| `postgres` | — | pgx / lib/pq | 规划中 |
+| `sqlite` | — | 纯 Go SQLite 驱动 | 规划中 |
+| `dm`（达梦） | — | 达梦官方 Go 驱动 | 规划中 |

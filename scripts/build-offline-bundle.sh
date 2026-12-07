@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build zero-install offline bundles across platforms.
+# Build zero-install, offline, cross-platform bundles.
 #
 # Usage:
 #   scripts/build-offline-bundle.sh                 # build all targets
@@ -9,71 +9,57 @@
 #   windows-x86_64   linux-x86_64   linux-aarch64
 #   macos-x86_64    macos-aarch64
 #
-# Each bundle embeds: application code, vendored PyMySQL, single-page frontend,
-# and a relocatable CPython 3.12 (python-build-standalone install_only tarball).
-# No pip install, no network access at runtime.
+# Architecture: a single static Go binary embeds the compiled TS/JS frontend
+# and talks MySQL through the pure-Go driver. No interpreter runtime, no npm
+# install, no network access at runtime. CGO is disabled so the binary
+# cross-compiles cleanly for every target.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST="$ROOT/dist"
-CACHE="$DIST/.cache"
-REL="20261201"
-PY="3.12.16"
-BASE="https://github.com/astral-sh/python-build-standalone/releases/download/$REL"
-
 ALL_TARGETS="windows-x86_64 linux-x86_64 linux-aarch64 macos-x86_64 macos-aarch64"
 TARGETS="${*:-$ALL_TARGETS}"
 
-triple_for() {
-  case "$1" in
-    windows-x86_64)  echo "x86_64-pc-windows-msvc" ;;
-    linux-x86_64)    echo "x86_64-unknown-linux-gnu" ;;
-    linux-aarch64)   echo "aarch64-unknown-linux-gnu" ;;
-    macos-x86_64)    echo "x86_64-apple-darwin" ;;
-    macos-aarch64)   echo "aarch64-apple-darwin" ;;
-    *) echo "unknown target: $1" >&2; exit 1 ;;
-  esac
-}
+echo "[build] compiling frontend (tsc -> web/static)"
+( cd "$ROOT/web" && tsc -p tsconfig.json )
+
+echo "[build] vendoring go modules"
+( cd "$ROOT" && go mod vendor )
 
 build_target() {
   local target="$1"
-  local triple asset rt bundle out_archive
-  triple="$(triple_for "$target")"
-  asset="cpython-${PY}+${REL}-${triple}-install_only.tar.gz"
-  rt="$CACHE/$target.tar.gz"
-  bundle="$DIST/$target/thincloud-console"
+  local goos goarch ext
+  case "$target" in
+    windows-x86_64) goos=windows; goarch=amd64; ext=.exe ;;
+    linux-x86_64)   goos=linux;   goarch=amd64; ext= ;;
+    linux-aarch64)  goos=linux;   goarch=arm64; ext= ;;
+    macos-x86_64)   goos=darwin;  goarch=amd64; ext= ;;
+    macos-aarch64)  goos=darwin;  goarch=arm64; ext= ;;
+    *) echo "unknown target: $target" >&2; exit 1 ;;
+  esac
 
-  echo "[build] $target ($triple)"
+  local bundle="$DIST/$target/thincloud-console"
   rm -rf "$DIST/$target"
-  mkdir -p "$bundle/app" "$bundle/runtime" "$CACHE"
+  mkdir -p "$bundle/bin"
 
-  # --- application code -----------------------------------------------------
-  cp -R "$ROOT/console" "$bundle/app/console"
-  cp -R "$ROOT/web" "$bundle/app/web"
-  cp "$ROOT/scripts/bundle/launcher.py" "$bundle/app/launcher.py"
-  find "$bundle" -name __pycache__ -type d -exec rm -rf {} + 2>/dev/null || true
+  echo "[build] $target ($goos/$goarch)"
+  GOOS="$goos" GOARCH="$goarch" CGO_ENABLED=0 \
+    go build -mod=vendor -trimpath -ldflags "-s -w" \
+    -o "$bundle/bin/console$ext" .
 
-  # --- relocatable Python runtime ------------------------------------------
-  if [[ ! -f "$rt" ]]; then
-    echo "  downloading $asset"
-    curl -fL --retry 3 -o "$rt" "$BASE/$asset"
-  fi
-  tar -xzf "$rt" -C "$bundle/runtime" --strip-components=1
-
-  # --- launcher + docs -------------------------------------------------------
+  local archive
   if [[ "$target" == windows-* ]]; then
     cp "$ROOT/scripts/bundle/run.bat" "$bundle/run.bat"
-    out_archive="$DIST/thincloud-console-$target.zip"
-    (cd "$DIST/$target" && zip -qr "$out_archive" "thincloud-console")
+    archive="$DIST/thincloud-console-$target.zip"
+    ( cd "$DIST/$target" && zip -qr "$archive" "thincloud-console" )
   else
     cp "$ROOT/scripts/bundle/run.sh" "$bundle/run.sh"
-    chmod +x "$bundle/run.sh"
-    out_archive="$DIST/thincloud-console-$target.tar.gz"
-    (cd "$DIST/$target" && tar -czf "$out_archive" "thincloud-console")
+    chmod +x "$bundle/run.sh" "$bundle/bin/console"
+    archive="$DIST/thincloud-console-$target.tar.gz"
+    ( cd "$DIST/$target" && tar -czf "$archive" "thincloud-console" )
   fi
   cp "$ROOT/scripts/bundle/README-OFFLINE.md" "$bundle/README-OFFLINE.md"
-
-  echo "  -> $out_archive"
+  echo "  -> $archive"
 }
 
 for t in $TARGETS; do

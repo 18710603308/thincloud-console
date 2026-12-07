@@ -32,7 +32,7 @@
 - CPython + 独立虚拟环境：`python -m venv .venv`（或 uv）。
 - 依赖优先纯 Python 实现，或提供目标平台 wheel 的包。
 -  lint / format 用 ruff；类型检查可选 pyright。
-- 兜底控制台驱动：PyMySQL（纯 Python，无 C 扩展）。
+- 兜底控制台：纯 Go 静态二进制 + go-sql-driver/mysql；离线包不捆绑任何语言运行时。
 
 ## 选型检查清单
 

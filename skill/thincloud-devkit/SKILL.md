@@ -13,7 +13,7 @@ description: 在性能受限的信创云桌面（瘦终端 / 低内存 / 受限�
 
 ## 前置条件
 
-- 目标环境至少具备一种目标语言运行时；MySQL 兜底控制台优先使用 Python 运行时。
+- 源码运行需要 Go 1.23+；离线免安装包不捆绑任何语言运行时，目标机无需安装 Go/Python/Node/JRE。
 - 可联网时优先下载现成轻量客户端实测；离线/受限网络下使用本仓库自研兜底。
 - 不要把控制台服务绑定到对外网卡地址；它只面向本机开发。
 
@@ -21,14 +21,14 @@ description: 在性能受限的信创云桌面（瘦终端 / 低内存 / 受限�
 
 ### 1. 检测环境
 
-运行环境检测脚本，获取系统、架构、内存、可用运行时与关键 Python 模块：
+运行环境检测脚本，获取系统、架构、内存与可用运行时（Go / Java / Node / Python）：
 
 ```bash
 python3 skill/thincloud-devkit/scripts/detect-env.py          # 人类可读
 python3 skill/thincloud-devkit/scripts/detect-env.py --json   # 结构化输出
 ```
 
-按检测结果判断：能否安装外部二进制（Tauri/Rust 客户端）、是否已有 PHP、Python 版本是否满足兜底控制台要求。
+按检测结果判断：能否安装外部二进制（Tauri/Rust 客户端）、是否已有 Go 工具链用于源码构建。
 
 ### 2. 选择轻量工具链
 
@@ -40,23 +40,28 @@ python3 skill/thincloud-devkit/scripts/detect-env.py --json   # 结构化输出
 
 ### 3. 启动本地 MySQL 兜底控制台
 
-驱动已内联在 `console/vendor`，**无需 pip、无需联网**。
+后端是纯 Go 静态二进制，前端由 TypeScript 编译为静态 JS 并内嵌；**无需 pip、无需联网、无需语言运行时**。
+
+源码运行（构建机已有 Go 1.23+）：
 
 ```bash
-# 已有 Python 3.8+：源码启动，默认 127.0.0.1:8765
-python3 -m console
+# 首次先编译前端
+( cd web && tsc -p tsconfig.json )
+
+# 启动，默认 127.0.0.1:8765
+go run .
 
 # 自定义端口 / 绑定地址
-python3 -m console --host 127.0.0.1 --port 8765
+go run . --host 127.0.0.1 --port 8765
 ```
 
-目标机未装 Python 或禁止安装时，使用跨平台免安装离线包（Windows x86_64 / Linux x86_64·aarch64 / macOS x86_64·aarch64）：Windows 双击 `run.bat`，Linux/macOS 执行 `./run.sh`；包内捆绑可重定位 CPython 3.12。打包方式见仓库内 `docs/offline-build.md`。
+目标机未装 Go 或禁止安装时，使用跨平台免安装离线包（Windows x86_64 / Linux x86_64·aarch64 / macOS x86_64·aarch64）：Windows 双击 `run.bat`，Linux/macOS 执行 `./run.sh`。打包方式见仓库内 `docs/offline-build.md`。
 
 浏览器打开 `http://127.0.0.1:8765`，在页面内保存连接配置、连接、浏览库表、执行只读查询、导出 CSV。
 
 ### 4. 管理连接配置
 
-配置默认存放在 `~/.thincloud/profiles.json`（可用环境变量 `THINCLOUD_CONFIG_DIR` 改路径）。
+配置默认存放在 `~/.thincloud/profiles.json`（可用环境变量 `THINCLOUD_CONFIG_DIR` 改路径）。CLI 直接读写该 JSON，不依赖后端进程：
 
 ```bash
 # 列出配置（密码脱敏）
@@ -73,11 +78,11 @@ python3 skill/thincloud-devkit/scripts/profile.py remove --name dev-mysql
 
 ### 5. 横向扩展到新数据源
 
-新增数据库类型不改 HTTP 层与前端，只加适配器。步骤与接口契约见 `references/extending-datasource.md`：
+新增数据库类型不改 HTTP 层与前端，只加 Go 适配器。步骤与接口契约见 `references/extending-datasource.md`：
 
-1. 在 `console/drivers/` 实现 `DBDriver` 子类；
-2. 在 `console/drivers/registry.py` 注册；
-3. 补配置示例与测试；
+1. 在 `internal/driver/<kind>/` 实现 `driver.Driver` 与 `New` 构造函数；
+2. 在 `internal/registry/registry.go` 登记构造函数；
+3. 补配置示例与 Go 测试；
 4. 在数据源登记表登记状态与依赖。
 
 ### 6. 排障
@@ -101,4 +106,4 @@ python3 skill/thincloud-devkit/scripts/profile.py remove --name dev-mysql
 
 - 不在仓库、日志、前端响应中保存或回显明文密码。
 - 只读模式默认开启；放开写操作前必须明确评估风险。
-- 新增适配器必须保证驱动可在目标环境离线安装，并补测试。
+- 新增适配器必须保证驱动可在目标环境离线构建，并补测试。

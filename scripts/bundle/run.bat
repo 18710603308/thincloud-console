@@ -1,7 +1,7 @@
 @echo off
-rem thincloud-console offline launcher (Windows x64)
-rem No install, no pip, no network: uses the bundled embeddable Python.
+rem thincloud-console offline launcher (Windows x64/arm64)
+rem No install, no runtime dependency, no network: runs the bundled static binary.
 setlocal
 set "ROOT=%~dp0"
-"%ROOT%runtime\python.exe" "%ROOT%app\launcher.py" %*
+"%ROOT%bin\console.exe" %*
 endlocal

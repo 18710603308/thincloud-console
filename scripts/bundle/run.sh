@@ -1,6 +1,6 @@
 #!/bin/sh
 # thincloud-console offline launcher (Linux / macOS, x86_64 / aarch64)
-# No install, no pip, no network: uses the bundled relocatable Python.
+# No install, no runtime dependency, no network: runs the bundled static binary.
 set -e
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-exec "$ROOT/runtime/bin/python3" "$ROOT/app/launcher.py" "$@"
+exec "$ROOT/bin/console" "$@"

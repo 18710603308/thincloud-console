@@ -1,34 +1,34 @@
 # 纯离线免安装包构建说明（跨平台）
 
-## 两种离线形态
+## 1. 形态
 
-| 形态 | 前提 | 适用 |
-| --- | --- | --- |
-| 源码离线版 | 目标机已有 Python 3.8+ | 开发机本来就装了 Python；驱动已内联，无需 pip |
-| 跨平台免安装包 | 无 | 目标机未装 Python / 禁止安装软件；解压即用，捆绑可重定位 CPython 3.12 |
+单个纯 Go 静态二进制内嵌编译后的前端（HTML/CSS/JS）与 MySQL 驱动：
 
-## 1. 依赖内联策略
+- **无运行时依赖**：不捆绑 JRE、Python、Node、PHP、Chromium。
+- **纯离线**：运行时不联网；Go 依赖在构建期 `go mod vendor` 内联。
+- **免安装**：解压即用，不写注册表 / 系统目录。
+- **跨平台**：`CGO_ENABLED=0` 交叉编译，一套源码出五个目标包。
 
-- **后端运行时**：仅 Python 标准库（`http.server`、`json`、`pathlib`、`csv` 等）。
-- **数据库驱动**：PyMySQL 2.2.8 为纯 Python 实现，已复制到 `console/vendor/pymysql/`；`console/drivers/mysql.py` 启动时把 vendor 目录插入 `sys.path` 首位，优先使用内联副本。
-- **前端**：`web/index.html` 单文件，原生 JS/CSS，无框架、无 CDN、无构建产物。
-- **无安装步骤**：不写注册表、不创建开始菜单、不依赖系统 `site-packages`。
+## 2. 构建机前提
 
-## 2. 支持的目标平台
+| 工具 | 用途 |
+| --- | --- |
+| Go 1.23+ | 后端编译与交叉编译 |
+| Node + `tsc` 6.x | 前端 TypeScript 编译为静态 JS（仅构建期需要，目标机不需要） |
+| `bash` / `tar` | 打包脚本与 Unix 归档 |
+| `zip` | Windows 包归档（Linux/macOS/WSL 均可构建） |
 
-| 目标包 | 系统 / 架构 | target triple | 归档 | 启动 |
-| --- | --- | --- | --- | --- |
-| `thincloud-console-windows-x86_64` | Windows x86_64 | `x86_64-pc-windows-msvc` | `.zip` | `run.bat` |
-| `thincloud-console-linux-x86_64` | Linux x86_64（glibc） | `x86_64-unknown-linux-gnu` | `.tar.gz` | `./run.sh` |
-| `thincloud-console-linux-aarch64` | Linux ARM64（glibc） | `aarch64-unknown-linux-gnu` | `.tar.gz` | `./run.sh` |
-| `thincloud-console-macos-x86_64` | macOS Intel | `x86_64-apple-darwin` | `.tar.gz` | `./run.sh` |
-| `thincloud-console-macos-aarch64` | macOS Apple Silicon | `aarch64-apple-darwin` | `.tar.gz` | `./run.sh` |
+## 3. 支持的目标平台
 
-运行时来自 [python-build-standalone](https://github.com/astral-sh/python-build-standalone) 发布 `20261201` 的 CPython `3.12.16` `install_only` 可重定位包；许可证沿用 CPython 的 PSF-2.0 / Apache-2.0，包内自带许可文本。
+| 目标包 | GOOS / GOARCH | 归档 | 启动 |
+| --- | --- | --- | --- |
+| `thincloud-console-windows-x86_64` | `windows/amd64` | `.zip` | `run.bat` |
+| `thincloud-console-linux-x86_64` | `linux/amd64` | `.tar.gz` | `./run.sh` |
+| `thincloud-console-linux-aarch64` | `linux/arm64` | `.tar.gz` | `./run.sh` |
+| `thincloud-console-macos-x86_64` | `darwin/amd64` | `.tar.gz` | `./run.sh` |
+| `thincloud-console-macos-aarch64` | `darwin/arm64` | `.tar.gz` | `./run.sh` |
 
-## 3. 构建
-
-构建机需要 `bash`、`curl`、`tar`，Windows 包还需要 `zip`（Linux/macOS/WSL 均可构建）。
+## 4. 构建
 
 ```bash
 # 构建全部目标
@@ -38,56 +38,54 @@ bash scripts/build-offline-bundle.sh
 bash scripts/build-offline-bundle.sh linux-x86_64 macos-aarch64
 ```
 
-产物落在 `dist/`：
+脚本流程：
+
+1. `tsc -p web/tsconfig.json`：把 `web/src/main.ts` 编译到 `web/static/main.js`。
+2. `go mod vendor`：内联 Go 依赖（go-sql-driver/mysql 及其传递依赖）。
+3. 逐目标 `GOOS/GOARCH` 交叉编译，`CGO_ENABLED=0`，`-ldflags "-s -w"` 去符号表与调试信息，`-trimpath` 去除构建机路径。
+4. 组装 bundle 并归档到 `dist/`。
+
+产物布局：
 
 ```
 dist/
 ├── <target>/thincloud-console/
-│   ├── app/
-│   │   ├── console/        # 后端 + vendor/pymysql
-│   │   ├── web/            # 单页前端
-│   │   └── launcher.py     # 离线启动入口
-│   ├── runtime/            # 捆绑的可重定位 CPython 3.12
-│   ├── run.bat / run.sh    # 启动脚本（按平台二选一）
+│   ├── bin/
+│   │   └── console[.exe]     # 静态二进制，内嵌前端 + MySQL 驱动
+│   ├── run.bat / run.sh      # 启动脚本（按平台二选一）
 │   └── README-OFFLINE.md
 └── thincloud-console-<target>.<zip|tar.gz>
 ```
 
-### 启动器约定
+## 5. 目标机使用
 
-- Unix：`runtime/bin/python3 app/launcher.py`。
-- Windows：`runtime\python.exe app\launcher.py`。
-- `launcher.py` 显式把 `app/` 加入 `sys.path`，不依赖 `PYTHONPATH` 或 `site-packages`。
+1. 解压对应平台的压缩包，保持 `bin/` 与启动脚本同级。
+2. 启动：Windows 双击 `run.bat`；Linux/macOS 执行 `./run.sh`。可传参换端口：`--port 8766`，或设环境变量 `THINCLOUD_PORT`。
+3. 启动后自动打开浏览器 `http://127.0.0.1:8765`；未自动打开时手动访问。
+4. 连接配置保存在用户目录：Linux/macOS `~/.thincloud/profiles.json`，Windows `%USERPROFILE%\.thincloud\profiles.json`，可用 `THINCLOUD_CONFIG_DIR` 改路径。
 
-## 4. 目标机使用
+## 6. 校验清单
 
-1. 解压对应平台的压缩包，保持 `app/`、`runtime/`、启动脚本同级。
-2. 启动：Windows 双击 `run.bat`；Linux/macOS 执行 `./run.sh`。可传参换端口：`--port 8766`。
-3. 浏览器访问 `http://127.0.0.1:8765`。
-4. 连接配置保存在用户目录：Linux/macOS `~/.thincloud/profiles.json`，Windows `%USERPROFILE%\.thincloud\profiles.json`。
-
-## 5. 校验清单
-
-- [ ] 本机可执行目标：用捆绑 `runtime` 解释器启动 `app/launcher.py`，`/api/health` 返回 `{"ok": true}`，首页 200。
-- [ ] 包内不出现第三方 `site-packages` 目录、CDN 链接；驱动来自 `app/console/vendor`。
+- [ ] 本机可执行目标：启动二进制，`/api/health` 返回 `{"ok": true}`，首页 / `main.js` / `app.css` 均 200。
+- [ ] 包内不出现 Node_modules、Python site-packages、CDN 链接；Go 依赖来自 `vendor/`。
 - [ ] 离线断网状态下可打开前端并完成本地连接（数据库可达前提下）。
 - [ ] 压缩包可重复解压，目录层级不被破坏。
-- [ ] 非本机架构包：至少校验归档完整性、二进制路径与启动脚本引用一致；首次在目标真机冒烟。
+- [ ] 非本机架构包：至少校验归档完整性、二进制架构（`file`）与启动脚本引用一致；首次在目标真机冒烟。
 
-## 6. 平台注意事项
+## 7. 平台注意事项
 
-- **Linux glibc**：默认构建基于 `unknown-linux-gnu`（glibc）；Alpine 等 musl 发行版需改用 `unknown-linux-musl` 资产，在脚本 `triple_for` 中调整。
+- **Linux**：纯 Go 静态链接，不依赖 glibc 版本；Alpine 等 musl 发行版同样可运行。
 - **macOS 隔离属性**：解压后若被 Gatekeeper 拦截，到「隐私与安全性」允许，或 `chmod +x run.sh` 后在终端运行。
-- **Windows VC 运行时**：Windows 10/11 通常已自带通用 VC 运行库。
+- **Windows**：PE 二进制无需额外 VC 运行库；SmartScreen 首次拦截可选择仍要运行。
 
-## 7. 新增目标架构
+## 8. 新增目标架构
 
-1. 在 `scripts/build-offline-bundle.sh` 的 `triple_for` 增加 `target -> triple` 映射。
-2. 确认 python-build-standalone 对应资产存在于同版本发布页。
-3. 如需 musl / armv7 / riscv64 / s390x 等，按同一流程追加。
+1. 在 `scripts/build-offline-bundle.sh` 的 `build_target` 分支增加 `GOOS/GOARCH` 映射。
+2. 确认 Go 标准库支持该目标（`go tool dist list`）。
+3. 如需 armv7 / riscv64 / s390x 等，按同一流程追加并在真机冒烟。
 
-## 8. 安全边界
+## 9. 安全边界
 
 - 离线包不内置任何数据库账号密码；配置首次使用时在页面内填写。
-- 服务只监听 `127.0.0.1`，不要把运行时解释器或端口暴露到外网。
-- 分发前核对 `runtime/` 来源为官方发布包，校验归档完整性。
+- 服务只监听 `127.0.0.1`，不要把二进制或端口暴露到外网。
+- 分发前核对归档完整性与二进制架构。
