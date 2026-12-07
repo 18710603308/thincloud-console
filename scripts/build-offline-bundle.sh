@@ -48,6 +48,7 @@ build_target() {
     -o "$bundle/bin/console$ext" .
 
   local archive
+  cp "$ROOT/scripts/bundle/README-OFFLINE.md" "$bundle/README-OFFLINE.md"
   if [[ "$target" == windows-* ]]; then
     cp "$ROOT/scripts/bundle/run.bat" "$bundle/run.bat"
     archive="$DIST/thincloud-console-$target.zip"
@@ -58,7 +59,6 @@ build_target() {
     archive="$DIST/thincloud-console-$target.tar.gz"
     ( cd "$DIST/$target" && tar -czf "$archive" "thincloud-console" )
   fi
-  cp "$ROOT/scripts/bundle/README-OFFLINE.md" "$bundle/README-OFFLINE.md"
   echo "  -> $archive"
 }
 
